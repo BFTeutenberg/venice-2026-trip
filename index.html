@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Venice — Barry &amp; Sandra</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --gold:#c9a84c; --gold-light:#e8d5a3; --blue:#2a4a6b;
+  --cream:#faf8f4; --mid:#5a4e3a; --dark:#2c2416;
+  --d1:#c0392b; --d2:#8e44ad; --d3:#16a085; --d4:#d35400; --d5:#2471a3; --d6:#117a65;
+}
+html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; font-family:Arial,sans-serif; }
+#map { position:absolute; top:0; left:0; width:100%; height:100%; z-index:1; }
+
+#header {
+  position:absolute; top:0; left:0; right:0; z-index:1000;
+  background:var(--blue); border-bottom:2px solid var(--gold);
+  padding:6px 12px 6px;
+}
+#header-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:5px; }
+#header h1 { font-size:0.9rem; color:var(--gold-light); font-weight:400; }
+#header h1 em { color:var(--gold); font-style:italic; }
+#header-sub { font-size:0.56rem; color:rgba(232,213,163,0.55); letter-spacing:0.06em; text-transform:uppercase; }
+#tabs { display:flex; gap:5px; overflow-x:auto; padding-bottom:1px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+#tabs::-webkit-scrollbar { display:none; }
+.tab { padding:4px 11px; border-radius:20px; border:1.5px solid; font-size:0.65rem; font-weight:700; cursor:pointer; color:#fff; background:transparent; white-space:nowrap; flex-shrink:0; }
+.tab[data-d="0"] { border-color:rgba(255,255,255,0.5); }
+.tab[data-d="1"] { border-color:var(--d1); }
+.tab[data-d="2"] { border-color:var(--d2); }
+.tab[data-d="3"] { border-color:var(--d3); }
+.tab[data-d="4"] { border-color:var(--d4); }
+.tab[data-d="5"] { border-color:var(--d5); }
+.tab[data-d="6"] { border-color:var(--d6); }
+.tab.on[data-d="0"] { background:rgba(255,255,255,0.85); color:var(--blue); }
+.tab.on[data-d="1"] { background:var(--d1); }
+.tab.on[data-d="2"] { background:var(--d2); }
+.tab.on[data-d="3"] { background:var(--d3); }
+.tab.on[data-d="4"] { background:var(--d4); }
+.tab.on[data-d="5"] { background:var(--d5); }
+.tab.on[data-d="6"] { background:var(--d6); }
+
+#sb { position:absolute; top:0; right:0; width:290px; bottom:0; background:var(--cream); border-left:3px solid var(--gold); z-index:1001; overflow-y:auto; transform:translateX(100%); transition:transform 0.28s ease; }
+#sb.open { transform:translateX(0); }
+#sb-btn { position:absolute; top:50%; left:-42px; transform:translateY(-50%); width:42px; height:80px; background:var(--gold); border:none; border-radius:10px 0 0 10px; color:var(--blue); cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; box-shadow:-2px 0 8px rgba(0,0,0,0.2); }
+#sb-btn .sb-arrow { font-size:1rem; line-height:1; }
+#sb-btn .sb-label { font-size:0.5rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; writing-mode:vertical-rl; text-orientation:mixed; transform:rotate(180deg); line-height:1; }
+#sb-inner { padding:10px; }
+#sb-title { font-size:0.9rem; color:var(--blue); font-weight:700; padding-bottom:8px; border-bottom:1px solid var(--gold-light); margin-bottom:8px; }
+.dhead { font-size:0.68rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; padding:8px 0 4px; }
+.pcard { border-radius:8px; cursor:pointer; margin-bottom:8px; border:1px solid #e5dfd0; overflow:hidden; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,0.07); }
+.pcard:active { opacity:0.85; }
+.pcard.boat-card { border-left:4px solid var(--d6); }
+.pcard-img { width:100%; height:110px; object-fit:cover; display:block; background:#ddd; }
+.pcard-body { padding:8px; }
+.pcard-top { display:flex; align-items:flex-start; gap:7px; margin-bottom:4px; }
+.pnum { width:20px; height:20px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:0.6rem; font-weight:700; color:#fff; margin-top:1px; }
+.pname { font-size:0.78rem; font-weight:700; color:var(--dark); line-height:1.3; }
+.ptime { font-size:0.62rem; color:var(--mid); margin-top:1px; }
+.pnote { font-size:0.65rem; color:var(--mid); line-height:1.4; margin-top:3px; }
+.boat-detail { font-size:0.63rem; color:var(--dark); line-height:1.5; margin-top:5px; background:#f0faf8; border-radius:5px; padding:5px 7px; }
+.boat-detail strong { color:var(--d6); }
+.pcard-link { display:inline-block; margin-top:6px; font-size:0.62rem; font-weight:700; color:var(--blue); text-decoration:none; border:1px solid var(--blue); padding:3px 8px; border-radius:10px; }
+.leaflet-popup-content-wrapper { background:var(--cream); border-radius:10px; border:2px solid var(--gold-light); box-shadow:0 4px 20px rgba(0,0,0,0.22); padding:0; overflow:hidden; }
+.leaflet-popup-content { margin:0; min-width:190px; max-width:250px; }
+.leaflet-popup-tip { background:var(--cream); }
+.pop-img { width:100%; height:90px; object-fit:cover; display:block; background:#ddd; }
+.pop-head { padding:7px 10px 6px; border-bottom:1px solid var(--gold-light); }
+.pop-badge { display:inline-block; font-size:0.58rem; font-weight:700; color:#fff; padding:2px 6px; border-radius:10px; margin-bottom:3px; }
+.pop-name { font-size:0.85rem; color:var(--dark); font-weight:700; }
+.pop-body { padding:6px 10px 8px; }
+.pop-time { font-size:0.65rem; font-weight:700; color:var(--mid); margin-bottom:3px; }
+.pop-note { font-size:0.68rem; color:var(--mid); line-height:1.4; }
+.pop-link { display:inline-block; margin-top:5px; font-size:0.62rem; font-weight:700; color:var(--blue); text-decoration:none; }
+.mpin { width:28px; height:28px; border-radius:50% 50% 50% 0; transform:rotate(-45deg); display:flex; align-items:center; justify-content:center; border:2px solid rgba(255,255,255,0.7); box-shadow:0 2px 8px rgba(0,0,0,0.4); }
+.mpin span { transform:rotate(45deg); font-size:0.68rem; font-weight:700; color:#fff; }
+.bpin { width:30px; height:30px; border-radius:4px; transform:rotate(45deg); display:flex; align-items:center; justify-content:center; border:2px solid rgba(255,255,255,0.8); box-shadow:0 2px 8px rgba(0,0,0,0.4); }
+.bpin span { transform:rotate(-45deg); font-size:0.75rem; }
+.leaflet-control-attribution { font-size:0.55rem !important; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="header">
+  <div id="header-top">
+    <div>
+      <h1>&#127470;&#127481; <em>Venice</em> &mdash; Barry &amp; Sandra</h1>
+      <div id="header-sub">Mon arrival &middot; Fri morning departure</div>
+    </div>
+  </div>
+  <div id="tabs">
+    <button class="tab on" data-d="0">All</button>
+    <button class="tab" data-d="1">Mon Eve</button>
+    <button class="tab" data-d="2">Tue</button>
+    <button class="tab" data-d="3">Wed</button>
+    <button class="tab" data-d="4">Thu</button>
+    <button class="tab" data-d="5">Hotel</button>
+    <button class="tab" data-d="6">&#9973; Boats</button>
+  </div>
+</div>
+<div id="sb">
+  <button id="sb-btn">
+    <span class="sb-arrow" id="sb-arrow">&#10094;</span>
+    <span class="sb-label">Places</span>
+  </button>
+  <div id="sb-inner">
+    <div id="sb-title">Itinerary</div>
+    <div id="plist"></div>
+  </div>
+</div>
+
+<script>
+var DAYS = {
+  1:{label:'Monday Eve',color:'#c0392b'},
+  2:{label:'Tuesday',   color:'#8e44ad'},
+  3:{label:'Wednesday', color:'#16a085'},
+  4:{label:'Thursday',  color:'#d35400'},
+  5:{label:'Hotel',     color:'#2471a3'},
+  6:{label:'Boats',     color:'#117a65'}
+};
+
+var PLACES = [
+  {day:1,num:1,name:'Ponte della Costituzione',lat:45.4407,lng:12.3213,time:'Evening stroll',
+   note:"Calatrava's striking modern bridge over the Grand Canal, beautifully lit at night. 2 min walk from hotel.",
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Ponte_della_Costituzione_di_notte.jpg/640px-Ponte_della_Costituzione_di_notte.jpg',
+   link:'https://en.wikipedia.org/wiki/Ponte_della_Costituzione'},
+
+  {day:2,num:2,name:'Santa Maria della Salute',lat:45.4307,lng:12.3348,time:'10:00 AM',
+   note:'Free entry. Baroque dome looks stunning in rainy mist.',
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/Santa_Maria_della_Salute_-_venezia.jpg/640px-Santa_Maria_della_Salute_-_venezia.jpg',
+   link:'https://en.wikipedia.org/wiki/Santa_Maria_della_Salute'},
+  {day:2,num:3,name:'Zattere Promenade',lat:45.4298,lng:12.3249,time:'11:00 AM',
+   note:'Wide waterfront walk along Dorsoduro. Open views across the Giudecca Canal.',
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Zattere_Venezia.jpg/640px-Zattere_Venezia.jpg',
+   link:'https://en.wikipedia.org/wiki/Dorsoduro'},
+  {day:2,num:4,name:"Ponte dell'Accademia",lat:45.4317,lng:12.3289,time:'12:00 PM',
+   note:'Best Grand Canal viewpoint. Look east for the Salute and the lagoon.',
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Ponte_Accademia_Venezia.jpg/640px-Ponte_Accademia_Venezia.jpg',
+   link:'https://en.wikipedia.org/wiki/Ponte_dell%27Accademia'},
+  {day:2,num:5,name:'Campo Santa Margherita',lat:45.4343,lng:12.3238,time:'6:00 PM',
+   note:'Lively local square. Best in early evening when locals and students gather.',
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Campo_Santa_Margherita_Venezia.jpg/640px-Campo_Santa_Margherita_Venezia.jpg',
+   link:'https://en.wikipedia.org/wiki/Campo_Santa_Margherita'},
+
+  {day:3,num:6,name:'Piazza San Marco',lat:45.4342,lng:12.3385,time:'10:00 AM',
+   note:'Heart of Venice. Free to stroll. Go early for fewer crowds.',
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Basilica_di_San_Marco_2021.jpg/640px-Basilica_di_San_Marco_2021.jpg',
+   link:'https://en.wikipedia.org/wiki/Piazza_San_Marco'},
+  {day:3,num:7,name:'Bridge of Sighs',lat:45.4341,lng:12.3409,time:'11:30 AM',
+   note:'Photograph for free from outside. Best from Ponte della Paglia nearby.',
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Bridge_of_Sighs_Venice.jpg/640px-Bridge_of_Sighs_Venice.jpg',
+   link:'https://en.wikipedia.org/wiki/Bridge_of_Sighs'},
+  {day:3,num:8,name:'Palazzo Contarini del Bovolo',lat:45.4349,lng:12.3345,time:'2:00 PM',
+   note:'Hidden gem. Stunning spiral staircase in a quiet courtyard near Campo Manin.',
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Scala_Contarini_del_Bovolo_Venezia.jpg/640px-Scala_Contarini_del_Bovolo_Venezia.jpg',
+   link:'https://en.wikipedia.org/wiki/Palazzo_Contarini_del_Bovolo'},
+  {day:3,num:9,name:'San Giorgio Maggiore',lat:45.4294,lng:12.3432,time:'4:00 PM',
+   note:'Free church. Bell tower 3-5 euros with incredible views. Short vaporetto hop from San Zaccaria.',
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/San_Giorgio_Maggiore_-_Venice.jpg/640px-San_Giorgio_Maggiore_-_Venice.jpg',
+   link:'https://en.wikipedia.org/wiki/San_Giorgio_Maggiore'},
+
+  {day:4,num:10,name:'Jewish Ghetto, Cannaregio',lat:45.4453,lng:12.3264,time:'10:00 AM',
+   note:'Free to explore. Where the word "ghetto" originated in 1516. Evocative and quiet.',
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Ghetto_Venezia.jpg/640px-Ghetto_Venezia.jpg',
+   link:'https://en.wikipedia.org/wiki/Venetian_Ghetto'},
+  {day:4,num:11,name:'Burano',lat:45.4854,lng:12.4167,time:'Late morning',
+   note:'Rainbow-coloured houses. Incredibly photogenic even in rain. About 45 min on Line 12 from Fondamente Nove.',
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Burano_Venice.jpg/640px-Burano_Venice.jpg',
+   link:'https://en.wikipedia.org/wiki/Burano'},
+  {day:4,num:12,name:'Murano',lat:45.4590,lng:12.3523,time:'On the way back',
+   note:'Stop on the way back from Burano. Free glass-blowing demos at workshops.',
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Murano_Venezia_2.jpg/640px-Murano_Venezia_2.jpg',
+   link:'https://en.wikipedia.org/wiki/Murano'},
+  {day:4,num:13,name:'Rialto Bridge',lat:45.4380,lng:12.3359,time:'Evening',
+   note:"Venice's most iconic bridge. Quieter and golden in the evening light.",
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1b/Rialto_bridge_2016.jpg/640px-Rialto_bridge_2016.jpg',
+   link:'https://en.wikipedia.org/wiki/Rialto_Bridge'},
+
+  {day:5,num:'H',name:'Hotel Canal, Santa Croce 553',lat:45.4408,lng:12.3220,time:'Your base',
+   note:'Right on the Grand Canal. 2 min walk from Piazzale Roma vaporetto stop.',
+   img:'https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/Grand_Canal_Venice.jpg/640px-Grand_Canal_Venice.jpg',
+   link:'https://www.hotelcanal.com/'}
+];
+
+// ── BOAT ROUTES ──────────────────────────────────────────────────────────────
+// Each route has: id, day, label, color, dashArray, polyline coords, stops[], sidebar card data
+
+var ROUTES = [
+
+  // MON — Alilaguna Orange line: Airport → San Stae (near hotel)
+  { id:'mon-alilaguna', forDays:[1,6],
+    color:'#e67e22', dash:'10,6', weight:4,
+    popup:'<b>Alilaguna Orange Line</b><br>Airport &rarr; San Stae<br>~70 min &bull; &euro;18',
+    coords:[
+      [45.5051,12.3519], // Marco Polo Airport
+      [45.4940,12.3470], // lagoon crossing
+      [45.4730,12.3420], // approaching Venice
+      [45.4480,12.3280], // Fondamente Nove area
+      [45.4430,12.3310], // Madonna dell'Orto
+      [45.4425,12.3290], // Guglie
+      [45.4410,12.3305], // San Stae
+    ],
+    stops:[
+      {name:'Marco Polo Airport',lat:45.5051,lng:12.3519,sym:'&#9992;'},
+      {name:'San Stae (alight here)',lat:45.4410,lng:12.3305,sym:'&#9875;'}
+    ],
+    card:{
+      num:'1', title:'Monday Arrival — Airport to Hotel',
+      sub:'Two options: boat or bus',
+      img:'https://upload.wikimedia.org/wikipedia/commons/thumb/2/27/Vaporetto_Venezia.jpg/640px-Vaporetto_Venezia.jpg',
+      body:'<strong>Option A — Alilaguna Orange Line (scenic):</strong> Follow signs to the water terminal (~10 min walk from Arrivals). Take the Orange line direct to San Stae, a 5-min walk from the hotel. Beautiful lagoon crossing — your first view of Venice by water.<br><br><strong>Option B — ATVO bus + Vaporetto (faster/cheaper):</strong> Bus is right outside Arrivals. Take ATVO to Piazzale Roma (20 min), then it\'s a 2-min walk to the hotel. Cheaper and quicker, but no lagoon views.',
+      detail:'<strong>Option A: Alilaguna Orange</strong><br>~70 min &bull; Every ~30 min &bull; &euro;18<br><strong>Option B: ATVO bus</strong><br>~20 min &bull; Every ~30 min &bull; &euro;10<br>+ 2 min walk from Piazzale Roma',
+      accentColor:'#e67e22',
+      link:'https://www.alilaguna.it/en/linee/arancio'
+    }
+  },
+
+  // TUE — Vaporetto Line 1: Piazzale Roma → Salute
+  { id:'tue-line1', forDays:[2,6],
+    color:'#8e44ad', dash:'8,5', weight:4,
+    popup:'<b>Vaporetto Line 1</b><br>Piazzale Roma &rarr; Salute<br>~30 min &bull; ~&euro;9.50',
+    coords:[
+      [45.4393,12.3213],[45.4399,12.3245],[45.4413,12.3268],[45.4420,12.3295],
+      [45.4399,12.3312],[45.4386,12.3324],[45.4381,12.3356],[45.4367,12.3350],
+      [45.4355,12.3322],[45.4347,12.3290],[45.4335,12.3278],[45.4317,12.3289],
+      [45.4315,12.3316],[45.4313,12.3355]
+    ],
+    stops:[
+      {name:'Piazzale Roma (board here)',lat:45.4393,lng:12.3213,sym:'&#9875;'},
+      {name:'Salute (alight here)',lat:45.4313,lng:12.3355,sym:'&#9875;'}
+    ],
+    card:{
+      num:'2', title:'Vaporetto Line 1 — Tuesday',
+      sub:'Piazzale Roma &rarr; Salute &bull; Most scenic',
+      img:'https://upload.wikimedia.org/wikipedia/commons/thumb/2/27/Vaporetto_Venezia.jpg/640px-Vaporetto_Venezia.jpg',
+      body:'Board at Piazzale Roma (2 min from hotel) and ride down the Grand Canal to the Salute stop. Sit on the right side for the best palace views. The ride itself is one of the great Venice experiences.',
+      detail:'<strong>Line 1</strong> &bull; ~30 min &bull; 14 stops<br>Every ~12 min &bull; Single ~&euro;9.50<br>Day pass ~&euro;25 (unlimited)',
+      accentColor:'#8e44ad',
+      link:'https://actv.avmspa.it/en/content/water-bus'
+    }
+  },
+
+  // TUE — Traghetto: Santa Maria del Giglio ↔ Salute
+  { id:'tue-traghetto', forDays:[2,6],
+    color:'#e74c3c', dash:'4,4', weight:4,
+    popup:'<b>Traghetto gondola ferry</b><br>S. Maria del Giglio &harr; Salute<br>~2 min &bull; &euro;2 cash',
+    coords:[[45.4320,12.3337],[45.4308,12.3330]],
+    stops:[
+      {name:'Traghetto — Santa Maria del Giglio',lat:45.4320,lng:12.3337,sym:'&#9997;'},
+      {name:'Traghetto — Salute landing',lat:45.4308,lng:12.3330,sym:'&#9997;'}
+    ],
+    card:{
+      num:'3', title:'Traghetto Gondola — Tuesday (return)',
+      sub:'S. Maria del Giglio &harr; Salute &bull; &euro;2!',
+      img:'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Traghetto_Venice.jpg/640px-Traghetto_Venice.jpg',
+      body:'The cheapest gondola ride in Venice! Use this for the return or mid-day crossing between Dorsoduro and San Marco. Walk to Santa Maria del Giglio and hop the gondola ferry across. Cash only. Locals stand — give it a try!',
+      detail:'<strong>Traghetto ferry</strong> &bull; ~2 min<br>&euro;2 per person cash only<br>Hours: ~9am&ndash;6pm (can be irregular)',
+      accentColor:'#e74c3c',
+      link:'https://www.cityscrolls.com/venice/traghetto/'
+    }
+  },
+
+  // WED — Vaporetto Line 2: San Zaccaria → San Giorgio Maggiore
+  { id:'wed-line2', forDays:[3,6],
+    color:'#16a085', dash:'8,5', weight:4,
+    popup:'<b>Vaporetto Line 2</b><br>San Zaccaria &rarr; San Giorgio<br>~5 min &bull; ~&euro;9.50',
+    coords:[
+      [45.4336,12.3407], // San Zaccaria
+      [45.4315,12.3415], // crossing to island
+      [45.4294,12.3432]  // San Giorgio Maggiore
+    ],
+    stops:[
+      {name:'San Zaccaria (board here)',lat:45.4336,lng:12.3407,sym:'&#9875;'},
+      {name:'San Giorgio Maggiore island',lat:45.4294,lng:12.3432,sym:'&#9875;'}
+    ],
+    card:{
+      num:'4', title:'Vaporetto Line 2 — Wednesday',
+      sub:'San Zaccaria &rarr; San Giorgio &bull; ~5 min',
+      img:'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/San_Giorgio_Maggiore_-_Venice.jpg/640px-San_Giorgio_Maggiore_-_Venice.jpg',
+      body:"After visiting San Marco and the Bridge of Sighs, walk to the San Zaccaria vaporetto stop and take Line 2 across the basin to San Giorgio Maggiore island. It's a 5-minute hop with stunning views back across to the Doge's Palace.",
+      detail:'<strong>Line 2</strong> from San Zaccaria<br>~5 min crossing &bull; Every ~12 min<br>Use same day pass or single ~&euro;9.50',
+      accentColor:'#16a085',
+      link:'https://actv.avmspa.it/en/content/water-bus'
+    }
+  },
+
+  // THU — Vaporetto Line 12: Fondamente Nove → Murano → Burano
+  { id:'thu-line12', forDays:[4,6],
+    color:'#d35400', dash:'8,5', weight:4,
+    popup:'<b>Vaporetto Line 12</b><br>F.Nove &rarr; Murano &rarr; Burano<br>~45 min total &bull; ~&euro;9.50',
+    coords:[
+      [45.4477,12.3617], // Fondamente Nove
+      [45.4530,12.3570], // lagoon
+      [45.4590,12.3523], // Murano
+      [45.4650,12.3600], // lagoon
+      [45.4740,12.3720], // lagoon
+      [45.4854,12.4167]  // Burano
+    ],
+    stops:[
+      {name:'Fondamente Nove (board here)',lat:45.4477,lng:12.3617,sym:'&#9875;'},
+      {name:'Murano (stop here on way back)',lat:45.4590,lng:12.3523,sym:'&#9875;'},
+      {name:'Burano (end of outward journey)',lat:45.4854,lng:12.4167,sym:'&#9875;'}
+    ],
+    card:{
+      num:'5', title:'Vaporetto Line 12 — Thursday',
+      sub:'F. Nove &rarr; Murano &rarr; Burano',
+      img:'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Burano_Venice.jpg/640px-Burano_Venice.jpg',
+      body:'Walk or take a vaporetto to Fondamente Nove on the north shore. Board Line 12 and head out to Burano first (most photogenic, go early). Stop at Murano on the way back for glass demos. Buy tickets at the Fondamente Nove machines before boarding.',
+      detail:'<strong>Line 12</strong> &bull; Every ~30 min<br>F.Nove &rarr; Murano: ~15 min<br>Murano &rarr; Burano: ~30 min<br>Single ~&euro;9.50 or use day pass',
+      accentColor:'#d35400',
+      link:'https://actv.avmspa.it/en/content/water-bus'
+    }
+  },
+
+  // FRI — ATVO bus: Piazzale Roma → Airport
+  { id:'fri-bus', forDays:[6],
+    color:'#2471a3', dash:'6,4', weight:4,
+    popup:'<b>ATVO Airport Bus</b><br>Piazzale Roma &rarr; Airport<br>~20 min &bull; &euro;10',
+    coords:[
+      [45.4393,12.3213], // Piazzale Roma
+      [45.4600,12.3000], // causeway
+      [45.4700,12.2800], // mainland
+      [45.5051,12.3519]  // Marco Polo Airport
+    ],
+    stops:[
+      {name:'Piazzale Roma bus stop (ATVO)',lat:45.4393,lng:12.3213,sym:'&#128652;'},
+      {name:'Marco Polo Airport',lat:45.5051,lng:12.3519,sym:'&#9992;'}
+    ],
+    card:{
+      num:'6', title:'Friday Departure — Hotel to Airport',
+      sub:'Two options: bus or boat',
+      img:'https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/Grand_Canal_Venice.jpg/640px-Grand_Canal_Venice.jpg',
+      body:'<strong>Option A — ATVO bus (recommended for early flights):</strong> 2-min walk to Piazzale Roma. ATVO express goes non-stop to Marco Polo in 20 min. Luggage hold under the bus. First departure 4:20am — great for early flights.<br><br><strong>Option B — Alilaguna Orange Line (scenic farewell):</strong> Walk 5 min to San Stae stop and take the Orange line back across the lagoon to the airport. A lovely final view of Venice — but allow 80+ min total.',
+      detail:'<strong>Option A: ATVO Express Line 35</strong><br>~20 min &bull; Every ~30 min &bull; &euro;10<br>First bus: 4:20am from P.Roma<br><strong>Option B: Alilaguna Orange</strong><br>~70 min &bull; Every ~30 min &bull; &euro;18<br>Book in advance: alilaguna.it',
+      accentColor:'#2471a3',
+      link:'https://www.atvo.it/index.php?lingua=en'
+    }
+  }
+,
+
+  // FRI — Alilaguna Orange return: San Stae → Airport (alternative)
+  { id:'fri-alilaguna', forDays:[6],
+    color:'#e67e22', dash:'10,6', weight:4,
+    popup:'<b>Alilaguna Orange — Friday option</b><br>San Stae &rarr; Airport<br>~70 min &bull; &euro;18',
+    coords:[
+      [45.4410,12.3305], // San Stae
+      [45.4425,12.3290], // Guglie
+      [45.4430,12.3310], // Madonna dell'Orto
+      [45.4480,12.3280], // approaching lagoon
+      [45.4730,12.3420], // lagoon
+      [45.4940,12.3470], // lagoon
+      [45.5051,12.3519]  // Marco Polo Airport
+    ],
+    stops:[
+      {name:'San Stae (board here for airport)',lat:45.4410,lng:12.3305,sym:'&#9992;'}
+    ],
+    card:null // covered by the combined fri-bus card
+  }
+];
+
+var s = document.createElement('script');
+s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+s.onload = function() {
+
+  var map = L.map('map').setView([45.445,12.348],13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom:19, attribution:'&copy; OpenStreetMap'
+  }).addTo(map);
+  setTimeout(function(){ map.invalidateSize(); },50);
+
+  var groups={};
+  for(var i=0;i<=6;i++) groups[i]=L.layerGroup();
+  var activeDay=0;
+
+  // ── Draw route polylines and stop markers ──
+  ROUTES.forEach(function(r) {
+    var line = L.polyline(r.coords,{color:r.color,weight:r.weight,opacity:0.85,dashArray:r.dash});
+    line.bindPopup(r.popup);
+
+    r.forDays.forEach(function(d) {
+      // Clone polyline for each group
+      L.polyline(r.coords,{color:r.color,weight:r.weight,opacity:0.85,dashArray:r.dash})
+        .bindPopup(r.popup).addTo(groups[d]);
+      // Also add to "all" group (0) once
+    });
+
+    // Add to "all" group
+    L.polyline(r.coords,{color:r.color,weight:r.weight,opacity:0.85,dashArray:r.dash})
+      .bindPopup(r.popup).addTo(groups[0]);
+
+    // Stop markers
+    r.stops.forEach(function(st) {
+      var icon = L.divIcon({
+        html:'<div class="bpin" style="background:'+r.color+'"><span>'+st.sym+'</span></div>',
+        className:'',iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-32]
+      });
+      var pop='<div class="pop-head"><div class="pop-badge" style="background:'+r.color+'">Transport</div>'
+        +'<div class="pop-name">'+st.name+'</div></div>'
+        +'<div class="pop-body"><div class="pop-note">'+r.popup+'</div></div>';
+
+      r.forDays.forEach(function(d) {
+        L.marker([st.lat,st.lng],{icon:icon}).bindPopup(pop,{maxWidth:240}).addTo(groups[d]);
+      });
+      L.marker([st.lat,st.lng],{icon:icon}).bindPopup(pop,{maxWidth:240}).addTo(groups[0]);
+    });
+  });
+
+  // ── Place markers ──
+  function makePopup(p,col,lbl) {
+    var imgTag=p.img?'<img class="pop-img" src="'+p.img+'" onerror="this.style.display=\'none\'" loading="lazy"/>':'';
+    return imgTag+'<div class="pop-head"><div class="pop-badge" style="background:'+col+'">'+lbl+'</div>'
+      +'<div class="pop-name">'+p.name+'</div></div>'
+      +'<div class="pop-body"><div class="pop-time">'+p.time+'</div>'
+      +'<div class="pop-note">'+p.note+'</div>'
+      +'<a class="pop-link" href="'+p.link+'" target="_blank">&#8599; More info</a></div>';
+  }
+
+  PLACES.forEach(function(p) {
+    var col=DAYS[p.day].color, lbl=DAYS[p.day].label;
+    var icon=L.divIcon({
+      html:'<div class="mpin" style="background:'+col+'"><span>'+p.num+'</span></div>',
+      className:'',iconSize:[28,28],iconAnchor:[14,28],popupAnchor:[0,-30]
+    });
+    var pop=makePopup(p,col,lbl);
+    L.marker([p.lat,p.lng],{icon:icon}).bindPopup(pop,{maxWidth:240}).addTo(groups[p.day]);
+    L.marker([p.lat,p.lng],{icon:icon}).bindPopup(pop,{maxWidth:240}).addTo(groups[0]);
+    if(p.day===5){ // Hotel always visible on all day groups
+      [1,2,3,4,6].forEach(function(d){
+        L.marker([p.lat,p.lng],{icon:icon}).bindPopup(pop,{maxWidth:240}).addTo(groups[d]);
+      });
+    }
+  });
+
+  groups[0].addTo(map);
+
+  // ── Tabs ──
+  document.querySelectorAll('.tab').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var d=parseInt(btn.getAttribute('data-d'));
+      activeDay=d;
+      document.querySelectorAll('.tab').forEach(function(b){b.classList.remove('on');});
+      btn.classList.add('on');
+      for(var i=0;i<=6;i++) map.removeLayer(groups[i]);
+      groups[d].addTo(map);
+      var pts;
+      if(d===0) pts=PLACES;
+      else if(d===5) pts=PLACES.filter(function(p){return p.day===5;});
+      else if(d===6) {
+        // Fit to show all transport including airport
+        map.fitBounds([[45.42,12.30],[45.52,12.43]],{padding:[40,40]});
+        renderList(d); return;
+      } else pts=PLACES.filter(function(p){return p.day===d;});
+      if(pts.length) map.fitBounds(L.latLngBounds(pts.map(function(p){return[p.lat,p.lng];})),{padding:[60,60]});
+      renderList(d);
+    });
+  });
+
+  // ── Sidebar ──
+  var sb=document.getElementById('sb');
+  var sbArrow=document.getElementById('sb-arrow');
+  document.getElementById('sb-btn').addEventListener('click',function(){
+    sb.classList.toggle('open');
+    sbArrow.innerHTML=sb.classList.contains('open')?'&#10095;':'&#10094;';
+  });
+
+  function makeBoatCard(r, num) {
+    var c=r.card, col=c.accentColor;
+    var div=document.createElement('div');
+    div.className='pcard boat-card';
+    div.style.borderLeftColor=col;
+    div.innerHTML='<img class="pcard-img" src="'+c.img+'" loading="lazy" onerror="this.parentNode.removeChild(this)">'
+      +'<div class="pcard-body">'
+      +'<div class="pcard-top"><div class="pnum" style="background:'+col+'">'+c.num+'</div>'
+      +'<div><div class="pname">'+c.title+'</div><div class="ptime">'+c.sub+'</div></div></div>'
+      +'<div class="pnote">'+c.body+'</div>'
+      +'<div class="boat-detail">'+c.detail+'</div>'
+      +'<a class="pcard-link" href="'+c.link+'" target="_blank">&#8599; Timetables &amp; tickets</a>'
+      +'</div>';
+    div.addEventListener('click',function(e){
+      if(e.target.tagName==='A') return;
+      var b=L.latLngBounds(r.coords.map(function(c){return[c[0],c[1]];}));
+      map.fitBounds(b,{padding:[50,50]});
+      sb.classList.remove('open'); sbArrow.innerHTML='&#10094;';
+    });
+    return div;
+  }
+
+  function renderList(d) {
+    var list=document.getElementById('plist');
+    list.innerHTML='';
+
+    if(d===6) {
+      // Group routes by day heading
+      var dayGroups=[
+        {label:'Monday — Arrival', color:'#c0392b', routeIds:['mon-alilaguna']},
+        {label:'Tuesday', color:'#8e44ad', routeIds:['tue-line1','tue-traghetto']},
+        {label:'Wednesday', color:'#16a085', routeIds:['wed-line2']},
+        {label:'Thursday', color:'#d35400', routeIds:['thu-line12']},
+        {label:'Friday — Departure', color:'#2471a3', routeIds:['fri-bus']}
+      ];
+      dayGroups.forEach(function(dg){
+        var h=document.createElement('div');
+        h.className='dhead'; h.style.color=dg.color; h.textContent=dg.label;
+        list.appendChild(h);
+        dg.routeIds.forEach(function(rid){
+          var r=ROUTES.find(function(x){return x.id===rid;});
+          if(r && r.card) list.appendChild(makeBoatCard(r));
+        });
+      });
+
+      // Legend
+      var leg=document.createElement('div');
+      leg.style.cssText='margin-top:10px;font-size:0.63rem;color:var(--mid);line-height:1.8;padding:8px;background:#f5f0e8;border-radius:6px;';
+      leg.innerHTML='<strong>Route lines on map:</strong><br>'
+        +'<span style="color:#e67e22">&#9135;&#9135;</span> Alilaguna Orange (Mon &amp; Fri option)<br>'
+        +'<span style="color:#8e44ad">&#9135;&#9135;</span> Vaporetto Line 1 (Tue)<br>'
+        +'<span style="color:#e74c3c">&#9135;&#9135;</span> Traghetto ferry (Tue)<br>'
+        +'<span style="color:#16a085">&#9135;&#9135;</span> Vaporetto Line 2 (Wed)<br>'
+        +'<span style="color:#d35400">&#9135;&#9135;</span> Vaporetto Line 12 (Thu)<br>'
+        +'<span style="color:#2471a3">&#9135;&#9135;</span> ATVO Airport Bus (Fri option)';
+      list.appendChild(leg);
+      return;
+    }
+
+    // Normal day places
+    var pts=d===0?PLACES:PLACES.filter(function(p){return p.day===d;});
+    var curDay=null;
+    pts.forEach(function(p){
+      var day=DAYS[p.day];
+      if(p.day!==curDay){
+        curDay=p.day;
+        var h=document.createElement('div');
+        h.className='dhead'; h.style.color=day.color; h.textContent=day.label;
+        list.appendChild(h);
+      }
+      var card=document.createElement('div');
+      card.className='pcard';
+      var imgHtml=p.img?'<img class="pcard-img" src="'+p.img+'" loading="lazy" onerror="this.parentNode.removeChild(this)">':'';
+      card.innerHTML=imgHtml
+        +'<div class="pcard-body"><div class="pcard-top">'
+        +'<div class="pnum" style="background:'+day.color+'">'+p.num+'</div>'
+        +'<div><div class="pname">'+p.name+'</div><div class="ptime">'+p.time+'</div></div></div>'
+        +'<div class="pnote">'+p.note+'</div>'
+        +'<a class="pcard-link" href="'+p.link+'" target="_blank">&#8599; More info</a></div>';
+      card.addEventListener('click',(function(pp){
+        return function(e){
+          if(e.target.tagName==='A') return;
+          map.setView([pp.lat,pp.lng],16,{animate:true});
+          groups[activeDay].eachLayer(function(m){
+            if(!m.getLatLng) return;
+            var ll=m.getLatLng();
+            if(Math.abs(ll.lat-pp.lat)<0.001&&Math.abs(ll.lng-pp.lng)<0.001) m.openPopup();
+          });
+          sb.classList.remove('open'); sbArrow.innerHTML='&#10094;';
+        };
+      })(p));
+      list.appendChild(card);
+    });
+  }
+
+  renderList(0);
+};
+
+s.onerror=function(){
+  document.getElementById('map').innerHTML='<p style="padding:30px;font-size:1rem;color:#333;">Leaflet failed to load. Check internet connection and reload.</p>';
+};
+document.head.appendChild(s);
+</script>
+</body>
+</html>
